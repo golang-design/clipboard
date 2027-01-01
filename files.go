@@ -54,19 +54,14 @@ func pathsFromURIList(buf []byte) []string {
 // separators are flipped and the drive letter is preceded by the empty root, so
 // C:\dir\name becomes file:///C:/dir/name.
 func fileURIFromPath(p string) (string, bool) {
-	if p == "" {
-		return "", false
-	}
 	if runtime.GOOS == "windows" {
 		p = strings.ReplaceAll(p, `\`, "/")
-	}
-	if !strings.HasPrefix(p, "/") {
-		// A Windows path starts at its drive letter; anything else absolute
-		// starts at the root. A relative path has no unambiguous URI.
-		if !hasDriveLetter(p) {
+		if !hasDriveRoot(p) {
 			return "", false
 		}
 		p = "/" + p
+	} else if !strings.HasPrefix(p, "/") {
+		return "", false
 	}
 	// url.URL escapes the path correctly for the file scheme, including spaces
 	// and non-ASCII characters, and leaves the separators alone.
@@ -91,7 +86,7 @@ func pathFromFileURI(uri string) (string, bool) {
 	}
 	if runtime.GOOS == "windows" {
 		p = strings.TrimPrefix(p, "/")
-		if !hasDriveLetter(p) {
+		if !hasDriveRoot(p) {
 			return "", false
 		}
 		p = strings.ReplaceAll(p, "/", `\`)
@@ -99,10 +94,10 @@ func pathFromFileURI(uri string) (string, bool) {
 	return p, true
 }
 
-// hasDriveLetter reports whether p starts with a Windows drive specification
-// such as "C:".
-func hasDriveLetter(p string) bool {
-	if len(p) < 2 || p[1] != ':' {
+// hasDriveRoot checks a slash-separated Windows path for an absolute drive
+// root. C:notes.txt is relative to the current directory on drive C.
+func hasDriveRoot(p string) bool {
+	if len(p) < 3 || p[1] != ':' || p[2] != '/' {
 		return false
 	}
 	c := p[0]

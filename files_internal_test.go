@@ -30,6 +30,7 @@ func TestURIListRoundTrip(t *testing.T) {
 			"/dir/ünïcode.txt",
 			"/x/y#z.bin",
 			"/dir/100% done.txt",
+			"/C:notes.txt",
 		}
 	}
 
@@ -88,15 +89,20 @@ func TestURIListParsing(t *testing.T) {
 // TestURIListRejectsUnusablePaths checks that a path with no unambiguous URI is
 // dropped rather than turned into a wrong one.
 func TestURIListRejectsUnusablePaths(t *testing.T) {
-	for _, p := range []string{"", "relative/path.txt", "./x.txt"} {
+	for _, p := range []string{"", "relative/path.txt", "./x.txt", "C:", "C:notes.txt", "d:dir/file.txt"} {
 		if got := uriListFromPaths([]string{p}); len(got) != 0 {
-			t.Fatalf("uriListFromPaths(%q) = %q, want it dropped", p, got)
+			t.Errorf("uriListFromPaths(%q) = %q, want it dropped", p, got)
 		}
 	}
 	if runtime.GOOS == "windows" {
+		if got := pathsFromURIList([]byte("file:///C:notes.txt\r\n")); len(got) != 0 {
+			t.Errorf("drive-relative URI decoded as %q, want it dropped", got)
+		}
 		// A POSIX-rooted path names no Windows file.
 		if got := pathsFromURIList([]byte("file:///no-drive/x.txt\r\n")); len(got) != 0 {
 			t.Fatalf("pathsFromURIList of a driveless path = %q, want it dropped", got)
 		}
+	} else if got := uriListFromPaths([]string{"C:/dir/file.txt"}); len(got) != 0 {
+		t.Errorf("relative path with colon encoded as %q, want it dropped", got)
 	}
 }
